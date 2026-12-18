@@ -40,6 +40,6 @@ def init_pipeline(path):
     # --- Post-process ---
     logger.info("Beginning post processing")
     ParsedFeed = feed_post_processor.recursive_unescape(ParsedFeed)
-    print(f"Processed feed {ParsedFeed}")
+    print(f"Processed feed {path}")
 
     return ParsedFeed

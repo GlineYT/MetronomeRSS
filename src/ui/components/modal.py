@@ -1,10 +1,9 @@
 # src/ui/components/modal.py
 from pathlib import Path
+
 import pygame
 
-from src.ui.components import ptext
-from src.ui.components import tile
-
+from src.ui.components import ptext, tile
 
 # --- Path resolution ---
 SCRIPT_DIR = Path(__file__).parent.resolve()
@@ -58,6 +57,7 @@ def draw_modal(screen, title, description, metadata, mouse_pos, clicked, accent_
     Returns:
         (is_closed: bool, modal_rect: pygame.Rect)
     """
+
     # --- DIM BACKGROUND ---
     dim_surface = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
     dim_surface.fill((0, 0, 0, 120))
@@ -104,7 +104,7 @@ def draw_modal(screen, title, description, metadata, mouse_pos, clicked, accent_
         else:
             actual_offset = 0
 
-        draw_x = title_bar_rect.x - title_width + actual_offset
+        draw_x = title_bar_rect.right - actual_offset
     else:
         draw_x = title_bar_rect.x + (title_bar_rect.w - title_width) // 2
 

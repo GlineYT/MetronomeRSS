@@ -1,7 +1,8 @@
-import pygame
 from pathlib import Path
-import src.ui.components.tile as tile
 
+import pygame
+
+from src.ui.components import tile
 
 # --- Path resolution ---
 # This file lives in src/ui/components/.
@@ -26,7 +27,7 @@ TEXT_PAD_LEFT = 24
 MENU_ITEMS = [
     ("All RSS feeds", "See everything",         _asset("rss.png")),
     ("Categories",    "See by category",        _asset("category.png")),
-    ("Favourites",    "See your favourites",    _asset("favorites.png")),
+    ("Saved items",    "See your saved items",    _asset("favorites.png")),
     ("Sources",       "See by source",          _asset("downarrow.png")),
     ("Manage RSS",    "Manage your feeds",      _asset("managerss.png")),
     ("Settings",      "Manage your experience", _asset("settings.png")),
@@ -104,7 +105,7 @@ def draw_sidebar(screen, font, small_font, mouse_pos, clicked, is_open, accent_c
     # --- CLICK OUTSIDE TO CLOSE ---
     # If the user clicked but not on any item, AND the mouse is to the right of
     # the sidebar, treat it as a "close" action.
-    if clicked and clicked_item is None:
+    if clicked and clicked_item is None:  # noqa: SIM102
         if mouse_pos[0] > sidebar_width:
             return "CLOSE"
 

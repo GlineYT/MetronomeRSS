@@ -1,9 +1,8 @@
 from pathlib import Path
+
 import pygame
 
-from src.ui.components import tile
 from src.ui.components import button
-
 
 # --- Path resolution (same pattern as sidebar.py) ---
 SCRIPT_DIR = Path(__file__).parent.resolve()

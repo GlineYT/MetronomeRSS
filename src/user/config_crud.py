@@ -1,7 +1,7 @@
 import json
 import logging
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +84,7 @@ def update_user_data(profile_path, field, action, value=None):
         return None
 
     # --- Metadata ---
-    now = datetime.now()
+    now = datetime.now()  # noqa: DTZ005
     if "metadata" in data:
         data["metadata"]["modified_date"] = now.strftime("%Y-%m-%d")
         data["metadata"]["modified_time"] = now.strftime("%H:%M:%S")
@@ -108,4 +108,14 @@ def add_feed_to_profile(profile_path, url, category="", language=""):
         "language": language,
         "items": [],
     }
+    logger.info(f"Saving {new_feed} to user file")
     return update_user_data(profile_path, "feeds", "create", new_feed)
+
+def save_item_to_profile(profile_path,name,desc,meta):
+    new_item = {
+        "name":name,
+        "description":desc,
+        "metadata":meta
+    }
+    logger.info(f"Saving {new_item} to user file")
+    return update_user_data(profile_path, "saved_items", "create", new_item)

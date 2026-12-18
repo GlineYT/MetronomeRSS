@@ -4,8 +4,8 @@ import random
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from src.util.sanitize_filenames import sanitize_profile_name
 
+from src.util.sanitize_filenames import sanitize_profile_name
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +57,7 @@ def create_empty_profile(directory: str, name: str) -> str:
             "blacklist": [],
         },
         "feeds": [],
+        "saved_items":[]
     }
 
     with open(profile_path, "w", encoding="utf-8") as f:

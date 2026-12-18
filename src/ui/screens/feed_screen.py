@@ -1,28 +1,31 @@
 import logging
 import sys
-import pygame
-
 from pathlib import Path
 
-from src.ui.components import button
-from src.ui.components import sidebar
-from src.ui.components import item_tile
-from src.ui.components import modal
-from src.ui.components import text_input
-from src.ui.components import checkbox
-from src.ui.components import topbar
+import pygame
 
-
+from src.ui.components import (
+    button,
+    checkbox,
+    item_tile,
+    modal,
+    sidebar,
+    text_input,
+    topbar,
+)
 from src.ui.functions import feeds as feed_funcs
 from src.ui.functions import net as net_funcs
+from src.ui.utils import col_tile_res
 
 logger = logging.getLogger(__name__)
 
 # --- Grid layout constants ---
-TILE_SIZE = 300
-TILE_GAP = 10
-COLS = 6
+# Columns, tile size and gap come from col_tile_res.get_tile_grid(screen_size)
+# so the grid adapts to the screen resolution.
+CONTENT_X = col_tile_res.CONTENT_MARGIN_X
 CONTENT_TOP = 60
+ITEMS_PER_PAGE = 25
+PAGINATION_HEIGHT = 50
 
 def init(state):
     logger.info(f"Initializing feed screen for {state['selected_profile']}")
@@ -33,6 +36,8 @@ def init(state):
     state["feed_items"] = []
     state["feed_title"] = ""
     state["feed_item_layout"] = []
+    state["item_menu_open"] = None
+    state["item_menu_action"] = None
 
     state["show_modal"] = False
     state["modal_title"] = ""
@@ -50,22 +55,33 @@ def init(state):
     state["checkbox_add_to_feedlist"] = False
 
     state["scroll_offset"] = 0
+    state["feed_page"] = 0
 
     state["download_in_progress"] = False
     state["download_result_pending"] = False
 
     _refresh_feed_items(state, force=False)
 
-def _setup_item_layout(state, content_x, content_y):
-    screen = state["screen"]
+def _get_page_items(state):
+    """Returns the slice of feed items for the current page."""
+    items = state.get("feed_items", [])
+    total_pages = max(1, (len(items) + ITEMS_PER_PAGE - 1) // ITEMS_PER_PAGE)
+    page = max(0, min(state.get("feed_page", 0), total_pages - 1))
+    state["feed_page"] = page
+    start = page * ITEMS_PER_PAGE
+    return items[start:start + ITEMS_PER_PAGE], page, total_pages
+
+
+def _setup_item_layout(state, content_x, content_y, cols, tile_size, tile_gap):
     layout = []
     scroll = state.get("scroll_offset", 0)
-    for i, (title, description, metadata) in enumerate(state["feed_items"]):
-        col = i % COLS
-        row = i // COLS
-        x = content_x + col * (TILE_SIZE + TILE_GAP)
-        y = content_y + row * (TILE_SIZE + TILE_GAP) - scroll
-        layout.append([x, y, TILE_SIZE, TILE_SIZE, title, description, metadata])
+    page_items, _, _ = _get_page_items(state)
+    for i, (title, description, metadata) in enumerate(page_items):
+        col = i % cols
+        row = i // cols
+        x = content_x + col * (tile_size + tile_gap)
+        y = content_y + row * (tile_size + tile_gap) - scroll
+        layout.append([x, y, tile_size, tile_size, title, description, metadata])
     state["feed_item_layout"] = layout
 
 def _refresh_feed_items(state, force=False):
@@ -80,9 +96,21 @@ def _refresh_feed_items(state, force=False):
 
     state["feed_items"] = items
     state["scroll_offset"] = 0
+    state["feed_page"] = 0
     state["feed_title"] = f"All RSS feeds ({count} feeds)"
 
 
+
+
+def _draw_disabled_button(screen, x, y, label, text_surface, accent_color, height=40):
+    """Draws a dimmed, non-interactive button for pagination edges."""
+    width = text_surface.get_width() + 20
+    rect = pygame.Rect(x, y, width, height)
+    dim = tuple(int(c * 0.4) for c in accent_color)
+    pygame.draw.rect(screen, dim, rect)
+    text_x = x + (width - text_surface.get_width()) // 2
+    text_y = y + (height - text_surface.get_height()) // 2
+    screen.blit(text_surface, (text_x, text_y))
 
 
 def _draw_download_overlay(state, mouse_pos, clicked, events):
@@ -192,6 +220,7 @@ def draw(state, mouse_pos, clicked, events):
 
     tmp_dir = Path(state["profile_directory"]) / "tmp"
 
+
     # --- 1. POLL FOR COMPLETED DOWNLOADS ---
     result = net_funcs.poll_download_result()
     if result:
@@ -261,6 +290,7 @@ def draw(state, mouse_pos, clicked, events):
         return  # Stop drawing anything else
 
     # --- 6. NORMAL MODE (Feeds) ---
+    # TOPBAR
     bar = topbar.draw_topbar(
         screen, accent,
         f"{profile_name} — {section}",
@@ -301,25 +331,39 @@ def draw(state, mouse_pos, clicked, events):
             if event.type == pygame.MOUSEWHEEL:
                 state["scroll_offset"] -= event.y * 60
 
+    # --- RESOLUTION-AWARE GRID ---
+    cols, tile_size, tile_gap = col_tile_res.get_tile_grid(
+        screen.get_size(), items_per_page=ITEMS_PER_PAGE
+    )
+
     # --- CLAMP SCROLL ---
-    total_rows = (len(state["feed_items"]) + COLS - 1) // COLS
-    content_height = total_rows * (TILE_SIZE + TILE_GAP)
-    viewport_height = screen.get_height() - CONTENT_TOP
+    page_items, current_page, total_pages = _get_page_items(state)
+    total_rows = (len(page_items) + cols - 1) // cols
+    content_height = total_rows * (tile_size + tile_gap)
+    viewport_height = screen.get_height() - CONTENT_TOP - PAGINATION_HEIGHT
     max_scroll = max(0, content_height - viewport_height)
     state["scroll_offset"] = max(0, min(state["scroll_offset"], max_scroll))
 
     # --- RECOMPUTE LAYOUT (every frame) ---
-    content_x = int(screen.get_width() * sidebar.SIDEBAR_WIDTH_RATIO) if state["sidebar_open"] else 20
+    content_x = CONTENT_X
     content_y = CONTENT_TOP + 10
-    _setup_item_layout(state, content_x, content_y)
+    _setup_item_layout(state, content_x, content_y, cols, tile_size, tile_gap)
 
-    # --- VIEWPORT CLIP ---
-    viewport = pygame.Rect(0, CONTENT_TOP, screen.get_width(), screen.get_height() - CONTENT_TOP)
+    # --- VIEWPORT (above pagination bar) ---
+    pag_visible = total_pages > 1
+    pag_bar_height = PAGINATION_HEIGHT if pag_visible else 0
+    viewport = pygame.Rect(
+        0, CONTENT_TOP,
+        screen.get_width(),
+        screen.get_height() - CONTENT_TOP - pag_bar_height,
+    )
     old_clip = screen.get_clip()
     screen.set_clip(viewport)
 
     # --- EFFECTIVE INPUT ---
-    if state["sidebar_open"] or state["block_hover"]:
+    # Clicks/hover outside the viewport (e.g. on the pagination bar) must not
+    # reach the tiles underneath it.
+    if state["sidebar_open"] or state["block_hover"] or not viewport.collidepoint(mouse_pos):
         effective_mouse = (-1, -1)
         effective_clicked = False
     else:
@@ -328,22 +372,22 @@ def draw(state, mouse_pos, clicked, events):
 
     # --- DRAW TILES ---
     clicked_item = None
-    for tile_data in state["feed_item_layout"]:
-        x, y, w, h, item_title, item_desc, item_meta = tile_data
-        # Culling
-        if y + TILE_SIZE < CONTENT_TOP:
+    for i, tile_data in enumerate(state["feed_item_layout"]):
+        x, y, _w, _h, item_title, item_desc, item_meta = tile_data
+        if y + tile_size < CONTENT_TOP:
             continue
-        if y > screen.get_height():
+        if y > viewport.bottom:
             continue
 
         if item_tile.draw_item_tile(
-            screen, x, y, item_title, item_desc,
-            effective_mouse, effective_clicked, accent, size=TILE_SIZE
+            screen, x, y, item_title, item_desc,item_meta,
+            effective_mouse, effective_clicked,
+            state, accent, size=tile_size,
+            item_id=i,
         ):
             clicked_item = (item_title, item_desc, item_meta)
-
     # Open modal on click
-    if clicked_item and not state["block_background_input"]:
+    if clicked_item and not state["block_background_input"] and not state["item_menu_open"]:
         state["show_modal"] = True
         state["modal_title"] = clicked_item[0]
         state["modal_description"] = clicked_item[1]
@@ -354,7 +398,7 @@ def draw(state, mouse_pos, clicked, events):
     # --- SCROLLBAR ---
     if max_scroll > 0:
         track_top = CONTENT_TOP + 10
-        track_bottom = screen.get_height() - 10
+        track_bottom = screen.get_height() - PAGINATION_HEIGHT - 10
         track_height = track_bottom - track_top
         visible_fraction = viewport_height / content_height
         thumb_height = max(30, int(track_height * visible_fraction))
@@ -365,6 +409,54 @@ def draw(state, mouse_pos, clicked, events):
 
     # --- RESTORE CLIP ---
     screen.set_clip(old_clip)
+
+    # --- PAGINATION BAR ---
+    if pag_visible:
+        pag_y = screen.get_height() - PAGINATION_HEIGHT
+        pag_rect = pygame.Rect(0, pag_y, screen.get_width(), PAGINATION_HEIGHT)
+        pygame.draw.rect(screen, (45, 45, 45), pag_rect)
+        pygame.draw.rect(screen, (51, 51, 51), pag_rect, 2)
+
+        if input_locked:
+            pag_mouse, pag_clicked = (-1, -1), False
+        else:
+            pag_mouse, pag_clicked = mouse_pos, clicked
+
+        cy = pag_y + (PAGINATION_HEIGHT - 40) // 2
+        center_x = screen.get_width() // 2
+
+        # Page indicator
+        page_surf = small_font.render(
+            f"Page {current_page + 1} / {total_pages}", True, (255, 255, 255)
+        )
+        screen.blit(page_surf, page_surf.get_rect(center=(center_x, pag_y + PAGINATION_HEIGHT // 2)))
+
+        # Prev button (left of indicator)
+        prev_label = "Prev"
+        prev_surf = button_font.render(prev_label, True, (255, 255, 255))
+        prev_w = prev_surf.get_width() + 20
+        prev_x = center_x - page_surf.get_width() // 2 - 30 - prev_w
+        if current_page > 0:
+            if button.draw_button(screen, prev_x, cy, prev_label, button_font,
+                                  pag_mouse, pag_clicked, accent):
+                state["feed_page"] = current_page - 1
+                state["scroll_offset"] = 0
+                state["item_menu_open"] = None
+        else:
+            _draw_disabled_button(screen, prev_x, cy, prev_label, prev_surf, accent)
+
+        # Next button (right of indicator)
+        next_label = "Next"
+        next_surf = button_font.render(next_label, True, (255, 255, 255))
+        next_x = center_x + page_surf.get_width() // 2 + 30
+        if current_page < total_pages - 1:
+            if button.draw_button(screen, next_x, cy, next_label, button_font,
+                                  pag_mouse, pag_clicked, accent):
+                state["feed_page"] = current_page + 1
+                state["scroll_offset"] = 0
+                state["item_menu_open"] = None
+        else:
+            _draw_disabled_button(screen, next_x, cy, next_label, next_surf, accent)
 
     # --- SIDEBAR ---
     if not state["block_background_input"]:

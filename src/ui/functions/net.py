@@ -1,11 +1,10 @@
-import threading
-import queue
 import logging
-from pathlib import Path
+import queue
+import threading
 
 from src.net import downloader
-from src.user import config_crud
 from src.ui.functions import feeds  # Needed for the reload worker
+from src.user import config_crud
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +58,7 @@ def start_reload_async(profile_path, tmp_dir):
             # This calls the function we wrote earlier that deletes cache and re-downloads
             items, count = feeds.reload_feeds(profile_path, tmp_dir)
             _reload_queue.put(("done", items, count))
-        except Exception as e:
+        except Exception:
             logger.exception("Reload thread crashed")
             _reload_queue.put(("error", [], 0))
 

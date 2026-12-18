@@ -1,4 +1,3 @@
-# ruff: noqa: SIM102
 import logging
 from pathlib import Path
 
@@ -19,7 +18,7 @@ ADD_ICON = SCRIPT_DIR / "assets" / "add.png"
 
 # --- Pygame setup ---
 pygame.init()
-screen = pygame.display.set_mode((1920, 1080))
+screen = pygame.display.set_mode((1600, 900))
 clock = pygame.time.Clock()
 running = True
 
@@ -82,8 +81,7 @@ while running:
                     state["last_click_time"] = current_time
         elif event.type == pygame.MOUSEWHEEL:
                 state["scroll_offset"] -= event.y * 60  # 60px per notch
-                if state["scroll_offset"] < 0:
-                    state["scroll_offset"] = 0
+                state["scroll_offset"] = max(state["scroll_offset"], 0)
 
     screen.fill("#333333")
 
@@ -92,6 +90,7 @@ while running:
         profile_select.draw(state, mouse_pos, clicked, events)
     elif state["current_screen"] == "FEEDS":
         feed_screen.draw(state, mouse_pos, clicked, events)
+
 
     pygame.display.flip()
     clock.tick(60)
