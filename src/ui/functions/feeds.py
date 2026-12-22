@@ -48,6 +48,38 @@ def extract_items(parsed_feed):
     return items
 
 
+def load_feed_items(url, tmp_dir):
+    """
+    Load and parse the items of a single feed URL (using the cache if present).
+
+    Returns:
+        list of (title, description, metadata) tuples, or [] on failure.
+    """
+    if not url:
+        return []
+
+    tmp_dir = Path(tmp_dir)
+    filename = downloader.url_to_filename(url)
+    cached = tmp_dir / filename
+
+    if cached.exists():
+        logger.info(f"Using cached feed: {cached}")
+        parsed = parse_feed(str(cached))
+    else:
+        logger.info(f"No cache for {url} — downloading")
+        paths, error = downloader.downloadRSS([url], destination=tmp_dir)
+        if error != downloader.INF_DL_ALL_OK or not paths:
+            logger.error(f"Failed to download {url}: {error}")
+            return []
+        parsed = parse_feed(paths[0])
+
+    if parsed is None:
+        logger.error(f"Failed to parse feed: {url}")
+        return []
+
+    return extract_items(parsed)
+
+
 def load_feeds(profile_path, tmp_dir):
     """
     Load and parse all saved feeds from the given profile.
@@ -77,26 +109,7 @@ def load_feeds(profile_path, tmp_dir):
         url = feed_entry.get("link") if isinstance(feed_entry, dict) else feed_entry
         if not url:
             continue
-
-        filename = downloader.url_to_filename(url)
-        cached = tmp_dir / filename
-
-        if cached.exists():
-            logger.info(f"Using cached feed: {cached}")
-            parsed = parse_feed(str(cached))
-        else:
-            logger.info(f"No cache for {url} — downloading")
-            paths, error = downloader.downloadRSS([url], destination=tmp_dir)
-            if error != downloader.INF_DL_ALL_OK or not paths:
-                logger.error(f"Failed to download {url}: {error}")
-                continue
-            parsed = parse_feed(paths[0])
-
-        if parsed is None:
-            logger.error(f"Failed to parse feed: {url}")
-            continue
-
-        all_items.extend(extract_items(parsed))
+        all_items.extend(load_feed_items(url, tmp_dir))
 
     logger.info(f"Loaded {len(all_items)} items from {len(feeds)} feeds")
     return all_items, len(feeds)

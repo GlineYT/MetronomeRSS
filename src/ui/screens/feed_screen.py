@@ -7,6 +7,7 @@ import pygame
 from src.ui.components import (
     button,
     checkbox,
+    dropdown,
     item_tile,
     modal,
     sidebar,
@@ -61,6 +62,11 @@ def init(state):
     state["download_in_progress"] = False
     state["download_result_pending"] = False
 
+    state["choosing_source"] = False
+    state["source_options"] = []
+    state["selected_source_index"] = None
+    state["selected_source_link"] = None
+
     _refresh_feed_items(state, force=False)
 
 def _get_page_items(state):
@@ -110,6 +116,73 @@ def _refresh_saved_items(state):
     state["scroll_offset"] = 0
     state["feed_page"] = 0
     state["feed_title"] = f"Saved items ({len(items)} items)"
+
+
+def _refresh_source_items(state, link):
+    """Load items from a single feed source and show them in the grid."""
+    tmp_dir = Path(state["profile_directory"]) / "tmp"
+    items = feed_funcs.load_feed_items(link, tmp_dir)
+
+    state["feed_items"] = items
+    state["scroll_offset"] = 0
+    state["feed_page"] = 0
+    state["selected_source_link"] = link
+    state["feed_title"] = f"Source: {link}"
+
+
+def _open_source_picker(state):
+    """Open the source-selection overlay with the profile's feed links."""
+    profile_path = state.get("selected_profile_path")
+    state["source_options"] = config_crud.load_feed_link_sources(profile_path)
+    state["selected_source_index"] = None
+    state["choosing_source"] = True
+
+
+def _draw_source_overlay(state, mouse_pos, clicked, events, accent):
+    """Dims the screen and shows the source-selection dropdown."""
+    screen = state["screen"]
+    font = state["font"]
+    button_font = state["button_font"]
+
+    # Escape cancels the picker.
+    for event in events:
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            state["choosing_source"] = False
+            state["selected_source_index"] = None
+            return
+
+    # Dim the screen.
+    dim = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+    dim.fill((0, 0, 0, 150))
+    screen.blit(dim, (0, 0))
+
+    screen_w, screen_h = screen.get_size()
+    options = state.get("source_options", [])
+
+    prompt_surf = button_font.render("Select a feed source:", True, (255, 255, 255))
+    prompt_rect = prompt_surf.get_rect(center=(screen_w // 2, screen_h // 2 - 60))
+    screen.blit(prompt_surf, prompt_rect)
+
+    width = min(640, max(320, screen_w - 80))
+    x = (screen_w - width) // 2
+    y = screen_h // 2 - 10
+
+    previous = state.get("selected_source_index")
+    selected = dropdown.draw_dropdown(
+        screen, x, y, width, options, previous, font,
+        mouse_pos, clicked,
+        accent_color=accent,
+        placeholder="Choose a source..." if options else "No sources available",
+        key=("sources_dropdown",),
+    )
+
+    if selected is not None and selected != previous:
+        state["selected_source_index"] = selected
+        if 0 <= selected < len(options):
+            _refresh_source_items(state, options[selected])
+            state["choosing_source"] = False
+    else:
+        state["selected_source_index"] = selected
 
 
 
@@ -302,6 +375,17 @@ def draw(state, mouse_pos, clicked, events):
             mouse_pos, clicked,
         )
         _draw_download_overlay(state, mouse_pos, clicked, events)
+        return  # Stop drawing anything else
+
+    # --- 5b. SOURCE PICKER OVERLAY (if open) ---
+    if state["choosing_source"]:
+        topbar.draw_topbar(
+            screen, accent,
+            f"{profile_name} — {section}",
+            title_font, button_font,
+            mouse_pos, clicked,
+        )
+        _draw_source_overlay(state, mouse_pos, clicked, events, accent)
         return  # Stop drawing anything else
 
     # --- 6. NORMAL MODE (Feeds) ---
@@ -499,3 +583,6 @@ def draw(state, mouse_pos, clicked, events):
                 _refresh_saved_items(state)
             elif sidebar_result == "All RSS feeds":
                 _refresh_feed_items(state, force=False)
+            elif sidebar_result == "Sources":
+                state["sidebar_open"] = False
+                _open_source_picker(state)
