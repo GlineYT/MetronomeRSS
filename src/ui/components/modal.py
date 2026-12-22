@@ -166,8 +166,31 @@ def draw_modal(screen, title, description, metadata, mouse_pos, clicked, accent_
             METADATA_COLUMN_WIDTH - METADATA_TILE_SIZE - 10,
             value_surface.get_height(),
         )
+
+        value_width = value_surface.get_width()
+        if value_width > value_clip.w:
+            # Marquee: pause showing the start, scroll left to reveal the end,
+            # pause, then loop back to the start.
+            travel = value_width - value_clip.w
+            pause_pixels = int(pause_duration * scroll_speed)
+            cycle = travel + pause_pixels * 2
+            if cycle > 0:
+                elapsed = pygame.time.get_ticks() / 1000.0
+                t = int((elapsed * scroll_speed) % cycle)
+                if t < pause_pixels:
+                    offset = 0
+                elif t < pause_pixels + travel:
+                    offset = t - pause_pixels
+                else:
+                    offset = travel
+            else:
+                offset = 0
+            draw_value_x = value_x - offset
+        else:
+            draw_value_x = value_x
+
         screen.set_clip(value_clip)
-        screen.blit(value_surface, (value_x, value_y))
+        screen.blit(value_surface, (draw_value_x, value_y))
         screen.set_clip(old_clip)
 
         meta_y += METADATA_TILE_SIZE + METADATA_TILE_GAP
