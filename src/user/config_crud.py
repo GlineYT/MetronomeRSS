@@ -142,3 +142,38 @@ def load_saved_items(profile_path):
             item.get("metadata", {}),
         ))
     return items
+
+
+def load_feed_sources(profile_path):
+    """
+    Load the full feed entries from a profile.
+
+    Returns:
+        list of feed dicts (link, category, language, items), or [] on
+        none/error.
+    """
+    feeds = update_user_data(profile_path, "feeds", "read")
+    if not feeds:
+        return []
+    return feeds
+
+
+def load_feed_link_sources(profile_path):
+    """
+    Load only the feed links from a profile (lighter than load_feed_sources).
+
+    Returns:
+        list of feed link strings, or [] on none/error.
+    """
+    feeds = load_feed_sources(profile_path)
+    links = []
+    for feed in feeds:
+        if isinstance(feed, dict):
+            link = feed.get("link")
+        elif isinstance(feed, str):
+            link = feed
+        else:
+            continue
+        if link:
+            links.append(link)
+    return links
