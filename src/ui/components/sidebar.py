@@ -26,8 +26,7 @@ TEXT_PAD_LEFT = 24
 # Icon paths are now absolute, resolved at import time.
 MENU_ITEMS = [
     ("All RSS feeds", "See everything",         _asset("rss.png")),
-    ("Categories",    "See by category",        _asset("category.png")),
-    ("Saved items",    "See your saved items",    _asset("favorites.png")),
+    ("Saved items",   "See your saved items",    _asset("favorites.png")),
     ("Sources",       "See by source",          _asset("downarrow.png")),
     ("Manage RSS",    "Manage your feeds",      _asset("managerss.png")),
     ("Settings",      "Manage your experience", _asset("settings.png")),

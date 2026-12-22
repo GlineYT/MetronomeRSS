@@ -119,3 +119,26 @@ def save_item_to_profile(profile_path,name,desc,meta):
     }
     logger.info(f"Saving {new_item} to user file")
     return update_user_data(profile_path, "saved_items", "create", new_item)
+
+
+def load_saved_items(profile_path):
+    """
+    Load all saved items from a profile.
+
+    Returns:
+        list of (name, description, metadata) tuples, or [] if none/on error.
+    """
+    saved_items = update_user_data(profile_path, "saved_items", "read")
+    if not saved_items:
+        return []
+
+    items = []
+    for item in saved_items:
+        if not isinstance(item, dict):
+            continue
+        items.append((
+            item.get("name", ""),
+            item.get("description", ""),
+            item.get("metadata", {}),
+        ))
+    return items

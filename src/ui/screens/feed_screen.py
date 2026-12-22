@@ -16,6 +16,7 @@ from src.ui.components import (
 from src.ui.functions import feeds as feed_funcs
 from src.ui.functions import net as net_funcs
 from src.ui.utils import feed_tile_res
+from src.user import config_crud
 
 logger = logging.getLogger(__name__)
 
@@ -98,6 +99,17 @@ def _refresh_feed_items(state, force=False):
     state["scroll_offset"] = 0
     state["feed_page"] = 0
     state["feed_title"] = f"All RSS feeds ({count} feeds)"
+
+
+def _refresh_saved_items(state):
+    """Load the profile's saved items and show them in the grid."""
+    profile_path = state.get("selected_profile_path")
+    items = config_crud.load_saved_items(profile_path)
+
+    state["feed_items"] = items
+    state["scroll_offset"] = 0
+    state["feed_page"] = 0
+    state["feed_title"] = f"Saved items ({len(items)} items)"
 
 
 
@@ -245,15 +257,18 @@ def draw(state, mouse_pos, clicked, events):
         state["reload_in_progress"] = False
         if status == "done":
             logger.info(f"Reload finished: {count} feeds")
-            state["feed_items"] = items
-            state["feed_title"] = f"All RSS feeds ({count} feeds)"
+            # Only overwrite the grid if the user is still viewing feeds.
+            if state.get("selected_section") == "All RSS feeds":
+                state["feed_items"] = items
+                state["feed_title"] = f"All RSS feeds ({count} feeds)"
         else:
             logger.error("Reload failed")
 
     # --- 3. TRIGGER RELOAD IF DOWNLOAD JUST FINISHED ---
     if state["download_result_pending"]:
         state["download_result_pending"] = False
-        _refresh_feed_items(state, force=False)
+        if state.get("selected_section") == "All RSS feeds":
+            _refresh_feed_items(state, force=False)
 
     # --- 4. DRAW MODAL (if open) ---
     if state["show_modal"]:
@@ -306,8 +321,12 @@ def draw(state, mouse_pos, clicked, events):
 
     input_locked = state["sidebar_open"] or state["block_background_input"]
 
+    sidebar_opened_this_frame = False
     if bar["hamburger"] and not input_locked:
         state["sidebar_open"] = not state["sidebar_open"]
+        # The click that opens the sidebar must not also select a menu item
+        # underneath the cursor (the hamburger overlaps the first sidebar row).
+        sidebar_opened_this_frame = state["sidebar_open"]
 
     if bar["back"] and not input_locked:
         logger.info("Returning to PROFILE_SELECT")
@@ -463,9 +482,10 @@ def draw(state, mouse_pos, clicked, events):
 
     # --- SIDEBAR ---
     if not state["block_background_input"]:
+        sidebar_clicked = clicked and not sidebar_opened_this_frame
         sidebar_result = sidebar.draw_sidebar(
             screen, button_font, small_font,
-            mouse_pos, clicked, state["sidebar_open"], accent,
+            mouse_pos, sidebar_clicked, state["sidebar_open"], accent,
         )
 
         if sidebar_result == "CLOSE":
@@ -475,3 +495,7 @@ def draw(state, mouse_pos, clicked, events):
         elif sidebar_result:
             logger.info(f"Sidebar item clicked: {sidebar_result}")
             state["selected_section"] = sidebar_result
+            if sidebar_result == "Saved items":
+                _refresh_saved_items(state)
+            elif sidebar_result == "All RSS feeds":
+                _refresh_feed_items(state, force=False)

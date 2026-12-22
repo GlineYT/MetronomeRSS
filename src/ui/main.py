@@ -18,7 +18,7 @@ ADD_ICON = SCRIPT_DIR / "assets" / "add.png"
 
 # --- Pygame setup ---
 pygame.init()
-screen = pygame.display.set_mode((1366, 786))
+screen = pygame.display.set_mode((1600, 900))
 clock = pygame.time.Clock()
 running = True
 
