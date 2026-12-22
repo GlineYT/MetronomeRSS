@@ -80,8 +80,9 @@ while running:
                     clicked = True
                     state["last_click_time"] = current_time
         elif event.type == pygame.MOUSEWHEEL:
-                state["scroll_offset"] -= event.y * 60  # 60px per notch
-                state["scroll_offset"] = max(state["scroll_offset"], 0)
+            state["scroll_offset"] = max(0, state.get("scroll_offset", 0) - event.y * 60)
+
+
 
     screen.fill("#333333")
 

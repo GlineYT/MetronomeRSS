@@ -86,19 +86,29 @@ def draw(state, mouse_pos, clicked, events):
 
     selected_profile = None
 
+    # While the add-profile overlay is open, the background (tiles + pagination)
+    # must not respond to hover or clicks.
+    overlay_active = state["adding_profile"] or state["screen_dimmed"]
+    if overlay_active:
+        bg_mouse = (-1, -1)
+        bg_clicked = False
+    else:
+        bg_mouse = mouse_pos
+        bg_clicked = clicked
+
     # --- RENDER TILES ---
     for tile_data in state["profile_layout"]:
         x, y, w, h, color_hex, label, is_add = tile_data
 
-        if x < mouse_pos[0] < x + w and y < mouse_pos[1] < y + h and clicked:
-                selected_profile = label
+        if bg_mouse != (-1, -1) and x < bg_mouse[0] < x + w and y < bg_mouse[1] < y + h and bg_clicked:
+            selected_profile = label
 
         icon_path = add_icon if is_add else user_icon
-        tile.draw_tile(screen, x, y, "Large", color_hex, label, mouse_pos, font, clicked, icon_path)
+        tile.draw_tile(screen, x, y, "Large", color_hex, label, bg_mouse, font, bg_clicked, icon_path)
 
     # --- PAGINATION ---
     if state["current_page"] > 0:
-        prev_button = button.draw_button(screen,100,100,"<Previous",font,mouse_pos,clicked)
+        prev_button = button.draw_button(screen,100,100,"<Previous",font,bg_mouse,bg_clicked)
         if prev_button and state["screen_dimmed"] == False:
             state["current_page"] -= 1
             _setup_profiles(state, screen.get_width(), screen.get_height())
@@ -106,7 +116,7 @@ def draw(state, mouse_pos, clicked, events):
     total_tiles = len(state["profiles"]) + 1
     total_pages = (total_tiles + MAX_TILES_PER_PAGE - 1) // MAX_TILES_PER_PAGE
     if state["current_page"] < total_pages - 1 :
-        next_button = button.draw_button(screen,300,100,"Next>",font,mouse_pos,clicked)
+        next_button = button.draw_button(screen,300,100,"Next>",font,bg_mouse,bg_clicked)
 
         if next_button and state["screen_dimmed"] == False:
             state["current_page"] += 1
@@ -138,23 +148,46 @@ def draw(state, mouse_pos, clicked, events):
 
     # --- ADD PROFILE OVERLAY ---
     if state["adding_profile"]:
+        # Escape cancels adding the profile and closes the overlay.
+        # (Checked before the text input so its own Escape handling can't
+        # consume the key.)
+        for event in events:
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                logger.info("Add-profile cancelled")
+                state["adding_profile"] = False
+                state["screen_dimmed"] = False
+                state["text_buffer"][0] = ""
+                state["add_profile_error"] = None
+                return
+
         state["screen_dimmed"] = True
         dim = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
         dim.fill((0, 0, 0, 150))
         screen.blit(dim, (0, 0))
 
-        prompt_surf = button_font.render("Enter a name for your new profile:", True, (255, 255, 255))
-        screen.blit(prompt_surf, (800, 700))
+        screen_w, screen_h = screen.get_size()
+        input_w = 320
 
+        # Vertical layout (centered around screen_h middle):
+        #   prompt -> input -> error, stacked with fixed gaps
+        prompt_surf = button_font.render("Enter a name for your new profile:", True, (255, 255, 255))
+        prompt_rect = prompt_surf.get_rect(center=(screen_w // 2, screen_h // 2 - 60))
+        screen.blit(prompt_surf, prompt_rect)
+
+        input_x = (screen_w - input_w) // 2
+        input_y = screen_h // 2 - 10
+        # The overlay owns input: the text box always sees the real mouse/click
+        # so it can be focused and typed into.
         result = text_input.draw_text_input(
-            screen, 800, 760, 320, font, mouse_pos, clicked, events,
+            screen, input_x, input_y, input_w, font, mouse_pos, clicked, events,
             state["text_buffer"], placeholder="Profile name..."
         )
 
         # --- ERROR MESSAGE (if one was set last frame) ---
         if state.get("add_profile_error"):
             error_surf = font.render(state["add_profile_error"], True, (255, 100, 100))
-            screen.blit(error_surf, (800, 825))
+            error_rect = error_surf.get_rect(center=(screen_w // 2, input_y + 65))
+            screen.blit(error_surf, error_rect)
 
         if result is not None and result.strip() != "":
             # --- DUPLICATE NAME CHECK ---
