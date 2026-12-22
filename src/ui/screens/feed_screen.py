@@ -15,14 +15,14 @@ from src.ui.components import (
 )
 from src.ui.functions import feeds as feed_funcs
 from src.ui.functions import net as net_funcs
-from src.ui.utils import col_tile_res
+from src.ui.utils import feed_tile_res
 
 logger = logging.getLogger(__name__)
 
 # --- Grid layout constants ---
 # Columns, tile size and gap come from col_tile_res.get_tile_grid(screen_size)
 # so the grid adapts to the screen resolution.
-CONTENT_X = col_tile_res.CONTENT_MARGIN_X
+CONTENT_X = feed_tile_res.CONTENT_MARGIN_X
 CONTENT_TOP = 60
 ITEMS_PER_PAGE = 25
 PAGINATION_HEIGHT = 50
@@ -332,7 +332,7 @@ def draw(state, mouse_pos, clicked, events):
                 state["scroll_offset"] -= event.y * 60
 
     # --- RESOLUTION-AWARE GRID ---
-    cols, tile_size, tile_gap = col_tile_res.get_tile_grid(
+    cols, tile_size, tile_gap = feed_tile_res.get_tile_grid(
         screen.get_size(), items_per_page=ITEMS_PER_PAGE
     )
 
@@ -345,7 +345,10 @@ def draw(state, mouse_pos, clicked, events):
     state["scroll_offset"] = max(0, min(state["scroll_offset"], max_scroll))
 
     # --- RECOMPUTE LAYOUT (every frame) ---
-    content_x = CONTENT_X
+    # Center the grid horizontally when the screen is wider than the grid;
+    # never let it move closer than CONTENT_X to the edges.
+    grid_width = cols * tile_size + (cols - 1) * tile_gap
+    content_x = max(CONTENT_X, (screen.get_width() - grid_width) // 2)
     content_y = CONTENT_TOP + 10
     _setup_item_layout(state, content_x, content_y, cols, tile_size, tile_gap)
 

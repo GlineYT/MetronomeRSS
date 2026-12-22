@@ -7,14 +7,15 @@ import src.util.make_profile
 
 from src.ui.screens import feed_screen
 from src.ui.components import text_input, tile, button
+from src.ui.utils import profile_tile_res
 
 logger = logging.getLogger(__name__)
 
 # --- Constants ---
 MAX_TILES_PER_PAGE = 8
-TILE_W, TILE_H = 300, 300
-GAP = 5
-COLS = 4
+TITLE_TOP = 50          # vertical center of the "SELECT PROFILE" title
+TITLE_CLEARANCE = 40    # gap between the title and the grid
+PAGINATION_BAND = 60    # reserved height at the bottom for page buttons
 
 def _setup_profiles(state, screen_w, screen_h):
     """Calculates tile positions for the current page and stores them in state."""
@@ -24,32 +25,55 @@ def _setup_profiles(state, screen_w, screen_h):
     colors = list(profile_dict.values()) + ["#00FF00"]
     names = list(profile_dict.keys()) + ["Add Profile"]
 
-    visible_count = min(len(colors), MAX_TILES_PER_PAGE)
-    row_count = (visible_count + COLS - 1) // COLS
+    # Resolution-aware grid: 4 columns of 300px tiles on large screens, shrinking
+    # columns/tile size on smaller ones. The grid is centered in the area below
+    # the title.
+    content_top = TITLE_TOP + TITLE_CLEARANCE
+    grid_top = content_top
+    # Reserve the bottom band for the pagination buttons.
+    grid_h_avail = max(1, screen_h - grid_top - PAGINATION_BAND)
 
-    grid_w = (COLS * TILE_W) + ((COLS - 1) * GAP)
-    grid_h = (row_count * TILE_H) + ((row_count - 1) * GAP)
+    cols, tiers, tile_w, tile_h, gap_x, gap_y = profile_tile_res.get_tile_grid(
+        screen_w, grid_h_avail,
+    )
+
+    # On very small screens not all MAX_TILES_PER_PAGE tiles fit; shrink the
+    # page size to the tiles that actually fit so none are silently dropped.
+    page_size = min(MAX_TILES_PER_PAGE, cols * max(1, tiers))
+    state["profile_page_size"] = page_size
+
+    # Clamp the page in case the resize changed the number of pages.
+    total_pages = max(1, (len(colors) + page_size - 1) // page_size)
+    state["current_page"] = max(0, min(state["current_page"], total_pages - 1))
+
+    start_index = state["current_page"] * page_size
+    end_index = min(len(colors), start_index + page_size)
+    page_count = max(1, end_index - start_index)
+
+    row_count = (page_count + cols - 1) // cols
+    row_count = max(1, min(row_count, max(1, tiers)))
+
+    grid_w = (cols * tile_w) + ((cols - 1) * gap_x)
+    grid_h = (row_count * tile_h) + ((row_count - 1) * gap_y)
 
     start_x = (screen_w - grid_w) // 2
-    start_y = ((screen_h - grid_h) // 2) + 25
-
-    start_index = state["current_page"] * MAX_TILES_PER_PAGE
-    end_index = min(len(colors), start_index + MAX_TILES_PER_PAGE)
+    start_y = grid_top + max(0, (grid_h_avail - grid_h) // 2)
 
     for i in range(start_index, end_index):
         color = colors[i]
         label = names[i]
 
-        col = (i % MAX_TILES_PER_PAGE) % COLS
-        row = (i % MAX_TILES_PER_PAGE) // COLS
+        col = (i - start_index) % cols
+        row = (i - start_index) // cols
 
-        x = start_x + (col * (TILE_W + GAP))
-        y = start_y + (row * (TILE_H + GAP))
+        x = start_x + (col * (tile_w + gap_x))
+        y = start_y + (row * (tile_h + gap_y))
 
         is_add = (i == len(colors) - 1)
-        profile_layout.append([x, y, TILE_W, TILE_H, color, label, is_add])
+        profile_layout.append([x, y, tile_w, tile_h, color, label, is_add])
 
     state["profile_layout"] = profile_layout
+    state["profile_grid"] = {"cols": cols, "rows": row_count, "tile_w": tile_w, "tile_h": tile_h, "gap_x": gap_x, "gap_y": gap_y}
 
 
 def _refresh_profiles(state):
@@ -75,13 +99,12 @@ def draw(state, mouse_pos, clicked, events):
     screen = state["screen"]
     font = state["font"]
     button_font = state["button_font"]
-    button_color = state["button_color"]
     user_icon = state["user_icon"]
     add_icon = state["add_icon"]
 
     title_font = pygame.font.SysFont(None, 48)
     title_surf = title_font.render("SELECT PROFILE", True, (255, 255, 255))
-    title_rect = title_surf.get_rect(center=(screen.get_width() // 2, 50))
+    title_rect = title_surf.get_rect(center=(screen.get_width() // 2, TITLE_TOP))
     screen.blit(title_surf, title_rect)
 
     selected_profile = None
@@ -104,19 +127,30 @@ def draw(state, mouse_pos, clicked, events):
             selected_profile = label
 
         icon_path = add_icon if is_add else user_icon
-        tile.draw_tile(screen, x, y, "Large", color_hex, label, bg_mouse, font, bg_clicked, icon_path)
+        tile.draw_tile(screen, x, y, (w, h), color_hex, label, bg_mouse, font, bg_clicked, icon_path)
 
     # --- PAGINATION ---
+    # Place the page buttons on the bottom-center rail so they never overlap
+    # the grid on small screens.
+    screen_w, screen_h = screen.get_size()
+    pag_y = screen_h - 55
+
     if state["current_page"] > 0:
-        prev_button = button.draw_button(screen,100,100,"<Previous",font,bg_mouse,bg_clicked)
+        prev_label = "<Previous"
+        prev_w = font.render(prev_label, True, (255, 255, 255)).get_width() + 20
+        prev_x = screen_w // 2 - prev_w - 10
+        prev_button = button.draw_button(screen, prev_x, pag_y, prev_label, font, bg_mouse, bg_clicked)
         if prev_button and state["screen_dimmed"] == False:
             state["current_page"] -= 1
             _setup_profiles(state, screen.get_width(), screen.get_height())
 
     total_tiles = len(state["profiles"]) + 1
-    total_pages = (total_tiles + MAX_TILES_PER_PAGE - 1) // MAX_TILES_PER_PAGE
+    page_size = state.get("profile_page_size", MAX_TILES_PER_PAGE)
+    total_pages = (total_tiles + page_size - 1) // page_size
     if state["current_page"] < total_pages - 1 :
-        next_button = button.draw_button(screen,300,100,"Next>",font,bg_mouse,bg_clicked)
+        next_label = "Next>"
+        next_x = screen_w // 2 + 10
+        next_button = button.draw_button(screen, next_x, pag_y, next_label, font, bg_mouse, bg_clicked)
 
         if next_button and state["screen_dimmed"] == False:
             state["current_page"] += 1

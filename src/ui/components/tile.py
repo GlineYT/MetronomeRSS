@@ -6,7 +6,11 @@ import pygame
 def draw_tile(screen, x, y, size, color, label, mouse_pos, font, is_clicked, icon_path=None):
     draw_text = True
 
-    if size == "Large":
+    if isinstance(size, (tuple, list)):
+        # Explicit (width, height) in pixels, used by resolution-aware layouts.
+        w, h = int(size[0]), int(size[1])
+        icon_size = int(min(w, h) * 0.85)
+    elif size == "Large":
         w, h = 300, 300
         icon_size = 256
     elif size == "Wide":
@@ -19,6 +23,9 @@ def draw_tile(screen, x, y, size, color, label, mouse_pos, font, is_clicked, ico
         w, h = 75, 75
         draw_text = False
         icon_size = 64
+    else:
+        w, h = 300, 300
+        icon_size = 256
 
     # 1. Draw the base tile color
     pygame.draw.rect(screen, color, (x, y, w, h))
@@ -57,7 +64,11 @@ def draw_tile(screen, x, y, size, color, label, mouse_pos, font, is_clicked, ico
     # 4. Draw the text
     if draw_text:
         img = font.render(label, True, (255, 255, 255))
-        if size != "Large":
+        if isinstance(size, (tuple, list)):
+            # Scale the label down with the tile so it stays inside small tiles.
+            label_y = y + h - img.get_height() - max(3, h // 20)
+            screen.blit(img, (x + 5, label_y))
+        elif size != "Large":
             screen.blit(img, (x + 5, y + h - 15))
         else:
             screen.blit(img, (x + 5, y + h - 16))
