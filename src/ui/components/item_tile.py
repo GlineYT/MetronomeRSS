@@ -47,16 +47,16 @@ def draw_item_tile(screen, x, y, title, description,meta, mouse_pos, clicked, st
     is_over_dots = dots_rect.collidepoint(mouse_pos)
 
     was_clicked = False
-    if is_hovered and clicked and not is_over_dots:
-        was_clicked = True
 
-    # If the menu is open for this tile, the tile body isn't clickable
+    # --- MENU STATE ---
     menu_is_open = (state.get("item_menu_open") == item_id)
+
+    # The tile body is not clickable while its menu is open (clicks belong to
+    # the menu or close it), nor when clicking the three-dot button.
     if is_hovered and clicked and not is_over_dots and not menu_is_open:
         was_clicked = True
 
-    # --- MENU STATE ---
-    menu_open_for_this = (state.get("item_menu_open") == item_id)
+    menu_open_for_this = menu_is_open
 
     # --- DRAW TILE BACKGROUND ---
     tile_color = (40, 40, 40)
