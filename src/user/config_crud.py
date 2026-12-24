@@ -177,3 +177,52 @@ def load_feed_link_sources(profile_path):
         if link:
             links.append(link)
     return links
+
+
+def update_feed_source(profile_path, old_link, new_link, category, language):
+    """
+    Update a feed's link, category and language (matched by old_link).
+
+    Preserves the feed's other fields (e.g. items). Returns True on success.
+    """
+    feeds = load_feed_sources(profile_path)
+    if not feeds:
+        return False
+
+    target = None
+    for feed in feeds:
+        if isinstance(feed, dict) and feed.get("link") == old_link:
+            target = feed
+            break
+    if target is None:
+        logger.warning(f"Feed source not found for update: {old_link}")
+        return False
+
+    if new_link != old_link:
+        for feed in feeds:
+            if isinstance(feed, dict) and feed.get("link") == new_link:
+                logger.warning(f"Feed link already exists: {new_link}")
+                return False
+
+    updated = dict(target)
+    updated["link"] = new_link
+    updated["category"] = category
+    updated["language"] = language
+
+    result = update_user_data(profile_path, "feeds", "update", (target, updated))
+    return result is not None
+
+
+def remove_feed_source(profile_path, link):
+    """Remove a feed from the profile by its link. Returns True on success."""
+    feeds = load_feed_sources(profile_path)
+    if not feeds:
+        return False
+
+    for feed in feeds:
+        if isinstance(feed, dict) and feed.get("link") == link:
+            result = update_user_data(profile_path, "feeds", "delete", feed)
+            return result is not None
+
+    logger.warning(f"Feed source not found for removal: {link}")
+    return False

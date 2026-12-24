@@ -586,3 +586,9 @@ def draw(state, mouse_pos, clicked, events):
             elif sidebar_result == "Sources":
                 state["sidebar_open"] = False
                 _open_source_picker(state)
+            elif sidebar_result == "Manage RSS":
+                state["sidebar_open"] = False
+                state["current_screen"] = "SOURCE_MANAGEMENT"
+                from src.ui.screens import source_management
+                source_management.init(state)
+                return

@@ -4,7 +4,7 @@ from pathlib import Path
 import pygame
 
 import src.util.load_profiles
-from src.ui.screens import feed_screen, profile_select
+from src.ui.screens import feed_screen, profile_select, source_management
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO,)
@@ -91,6 +91,8 @@ while running:
         profile_select.draw(state, mouse_pos, clicked, events)
     elif state["current_screen"] == "FEEDS":
         feed_screen.draw(state, mouse_pos, clicked, events)
+    elif state["current_screen"] == "SOURCE_MANAGEMENT":
+        source_management.draw(state, mouse_pos, clicked, events)
 
 
     pygame.display.flip()
