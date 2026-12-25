@@ -198,7 +198,7 @@ def _draw_disabled_button(screen, x, y, label, text_surface, accent_color, heigh
     screen.blit(text_surface, (text_x, text_y))
 
 
-def _draw_download_overlay(state, mouse_pos, clicked, events):
+def _draw_download_overlay(state, mouse_pos, clicked, events, accent):
     """Draws the download URL input overlay."""
     error = ""
     screen = state["screen"]
@@ -236,7 +236,7 @@ def _draw_download_overlay(state, mouse_pos, clicked, events):
         screen,
         screen.get_width() // 2 - 320, 525,
         "Save to feeds?", state, "checkbox_add_to_feedlist",
-        font, mouse_pos, clicked,
+        font, mouse_pos, clicked,accent
     )
 
     # --- Text input ---
@@ -245,6 +245,7 @@ def _draw_download_overlay(state, mouse_pos, clicked, events):
         screen.get_width() // 2 - 320, 450, 640,
         font, mouse_pos, clicked, events,
         state["download_text_buffer"],
+        accent_color=accent,
         placeholder="https://example.com/feed.xml",
     )
 
@@ -374,7 +375,7 @@ def draw(state, mouse_pos, clicked, events):
             title_font, button_font,
             mouse_pos, clicked,
         )
-        _draw_download_overlay(state, mouse_pos, clicked, events)
+        _draw_download_overlay(state, mouse_pos, clicked, events, accent)
         return  # Stop drawing anything else
 
     # --- 5b. SOURCE PICKER OVERLAY (if open) ---
