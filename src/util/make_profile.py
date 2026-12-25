@@ -47,9 +47,6 @@ def create_empty_profile(directory: str, name: str) -> str:
         "preferences": {
             "color_theme": {"r": 255, "g": 128, "b": 0},
             "language": "en",
-            "favourites": [],
-            "read_items": [],
-            "bookmarked_items": [],
             "user_dir": str(dir_path),
             "caching_enabled": True,
             "update_interval": 30,
