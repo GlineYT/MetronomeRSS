@@ -110,22 +110,20 @@ def draw_text_input(screen, x, y, width, font, mouse_pos, clicked, events, text_
         text_surface = font.render(text, True, (0, 0, 0))
         max_visible_width = width - 20
 
-        # Width of the text up to the cursor (used to scroll it into view)
+        # Width of the full text up to the cursor (logical cursor position).
         cursor_prefix_width = font.render(text[:cursor], True, (0, 0, 0)).get_width()
 
+        # Scroll the text so the cursor stays visible at the right edge when it
+        # passes `max_visible_width`. `text_x` is the shifted text origin; the
+        # cursor stays at `text_x + cursor_prefix_width`.
         if cursor_prefix_width + 2 > max_visible_width:
-            # Keep the cursor visible: scroll so the cursor sits at the right edge
-            # of the visible area. The text is clipped at the right edge above.
             overflow = cursor_prefix_width + 2 - max_visible_width
-            cursor_prefix_width_visible = max_visible_width - 2
         else:
             overflow = 0
-            cursor_prefix_width_visible = cursor_prefix_width
         text_x = x + 10 - overflow
 
         text_y = y + (height - text_surface.get_height()) // 2
         screen.blit(text_surface, (text_x, text_y))
-        cursor_prefix_width = cursor_prefix_width_visible
 
     # --- BLINKING CURSOR (at the logical cursor position) ---
     if active and (pygame.time.get_ticks() // 500) % 2 == 0:

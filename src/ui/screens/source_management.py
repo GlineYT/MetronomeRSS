@@ -322,8 +322,7 @@ def draw(state, mouse_pos, clicked, events):
             selected = i
             state["source_manage_status"] = ""
 
-        if i == selected:
-            pygame.draw.rect(screen, accent, (row_rect.x, row_rect.y, 4, row_rect.h))
+
 
         link = feed.get("link", "") if isinstance(feed, dict) else str(feed)
         link_color = accent if i == selected else TEXT_WHITE
